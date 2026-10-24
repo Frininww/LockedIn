@@ -1,7 +1,15 @@
-# The project is in russian as for this version.
-
+import flet as ft
 import psutil as psu
-from time import sleep, monotonic
+from time import monotonic
+import asyncio as asy
+
+blocked_apps = {
+    "Calculator",
+    "Safari",
+    "steam_osx",
+    "Chess",
+}  # Names of processes that are to be blocked from opening (will be changed to a large list, different for Mac OS and Windows)
+
 
 russian = {
     "welcome": "Добро пожаловть в LockedIn! Перед началом учебной сессии убедитесь в том, что все отвлекающие приложения закрыты, так как в начале сессии они будут принудительно закрыты.",
@@ -14,6 +22,7 @@ russian = {
     "no_access": "Нет доступа к процессу PID: {process.pid}",
     "no_apps_found": "Нежелательные приложения не найдены.",
     "session_end": "Сессия завершена!",
+    "start_session": "Начать сессию",
 }
 
 english = {
@@ -27,76 +36,85 @@ english = {
     "no_access": "No access, PID:{process.pid}",
     "no_apps_found": "No distractig processes found.",
     "session_end": "Learning session ended!",
+    "start_session": "Start the learning session!",
 }
 
-blocked_apps = {
-    "Calculator",
-    "Safari",
-    "steam_osx",
-    "Chess",
-}  # Names of processes that are to be blocked from opening (will be changed to a large list, different for Mac OS and Windows)
+
+def main(page: ft.Page):
+    title = ft.Text(value="Welcome to LockedIn!")
+    language_select = ft.Text("Choose your language:")
+    page.add(title, language_select)
+
+    def russian_chosen(e):
+        lang = russian
+        title.value = lang["welcome"]
+        language_select.value = lang["minutes"]
+        page.remove(button_eng, button_rus)
+        locked_mode(lang)
+        
+
+    def english_chosen(e):
+        lang = english
+        title.value = lang["welcome"]
+        language_select.value = lang["minutes"]
+        page.remove(button_eng, button_rus)
+        locked_mode(lang)
+        
+
+    def locked_mode(lang):
+                locked_duration = ft.TextField(label=lang["enter_a_whole_number"], value="")
+                page.add(locked_duration)
+    
+                async def session_start(e):
+                    minutes_left = "..."
+                    try:
+                        minutes = int(locked_duration.value)
+                    except ValueError:
+                        locked_duration.error = "Enter a whole positive number."
+                        page.update()
+                        return
+                    if minutes <= 0:
+                        locked_duration.error = "Enter a whole positive number."
+                        page.update()
+                        return
+                    
+                    start_button.disabled = True
+    
+                    session_duration = minutes * 60
+                    if minutes > 0:
+                        page.remove(locked_duration)
+                        left = ft.Text(f"Time left: {minutes_left} minutes")
+                        page.add(left)
+                        endtime = monotonic() + session_duration
+                        while monotonic() < endtime:
+                            time_left = endtime - monotonic()
+                            minutes_left = time_left // 60
+                            found = False
+                            for process in psu.process_iter(["name"]):
+                                try:
+                                    if process.name() in blocked_apps:
+                                        found = True
+                                        process.kill()
+                                except psu.NoSuchProcess:
+                                    continue
+                                except psu.AccessDenied:
+                                    continue
+                            left.value = f"Time left: {minutes_left} minutes"
+                            page.update()
+                            await asy.sleep(1)
+                            page.update()
+                        left.value = lang["session_end"]
+                        page.update()
+    
+                start_button = ft.Button(
+                    content=lang["start_session"], on_click=session_start
+                )
+                page.add(start_button)
+                page.update()
+
+    button_rus = ft.Button(content="Russian", on_click=russian_chosen)
+    button_eng = ft.Button(content="English", on_click=english_chosen)
+    page.add(button_rus, button_eng)
 
 
-def lang():
-    print("Welcome to LockedIn!\n Please choose your language:\n\nENG\nRU\n")
-    while True:
-        answer = input()
-        if answer.strip().upper() in ("RU", "ENG"):
-            return answer.strip().upper()
-        else:
-            print("Choose one of the options listed.")
-
-
-def locked_mode(
-    text,
-):  # This function is responsible for setting the duration of a learning session.
-    print(text["welcome"])
-    print(text["minutes"])
-    while True:
-        try:
-            minutes = int(input(text["enter_a_whole_number"]))
-            if minutes <= 0:
-                print(text["enter_a_whole_number!"])
-            else:
-                print(text["lesson_dur"].format(minutes=minutes))
-                return minutes * 60
-        except ValueError:
-            print(text["enter_a_whole_number!"])
-
-
-def blocker(
-    session_duration, text
-):  # This function is responsible for blocking any attempts of opening a blocked program.
-    pf = None
-    end_time = monotonic() + session_duration
-    while monotonic() < end_time:
-        time_left = end_time - monotonic()
-        found = False
-        print(text["s_left"].format(time_left=time_left))
-        for process in psu.process_iter(["name"]):
-            try:
-                if process.name() in blocked_apps:
-                    found = True
-                    process.kill()
-                    print(text["d_app_found"].format(process=process))
-                    # break
-            except psu.NoSuchProcess:
-                continue
-            except psu.AccessDenied:
-                print(text["no_access"].format(process=process))
-                continue
-        if found == False:
-            if pf != False:
-                print(text["no_apps_found"])
-        pf = found
-        sleep(1)
-        # time_left -= 1
-    print(text["session_end"])
-
-
-language = lang()
-if language == "RU":
-    text = russian
-elif language == "ENG":
-    text = english
-blocker(locked_mode(text), text)
+ft.run(main)
