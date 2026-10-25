@@ -51,7 +51,6 @@ def main(page: ft.Page):
         language_select.value = lang["minutes"]
         page.remove(button_eng, button_rus)
         locked_mode(lang)
-        
 
     def english_chosen(e):
         lang = english
@@ -59,58 +58,57 @@ def main(page: ft.Page):
         language_select.value = lang["minutes"]
         page.remove(button_eng, button_rus)
         locked_mode(lang)
-        
 
     def locked_mode(lang):
-                locked_duration = ft.TextField(label=lang["enter_a_whole_number"], value="")
-                page.add(locked_duration)
-    
-                async def session_start(e):
-                    minutes_left = "..."
-                    try:
-                        minutes = int(locked_duration.value)
-                    except ValueError:
-                        locked_duration.error = "Enter a whole positive number."
-                        page.update()
-                        return
-                    if minutes <= 0:
-                        locked_duration.error = "Enter a whole positive number."
-                        page.update()
-                        return
-                    
-                    start_button.disabled = True
-    
-                    session_duration = minutes * 60
-                    if minutes > 0:
-                        page.remove(locked_duration)
-                        left = ft.Text(f"Time left: {minutes_left} minutes")
-                        page.add(left)
-                        endtime = monotonic() + session_duration
-                        while monotonic() < endtime:
-                            time_left = endtime - monotonic()
-                            minutes_left = time_left // 60
-                            found = False
-                            for process in psu.process_iter(["name"]):
-                                try:
-                                    if process.name() in blocked_apps:
-                                        found = True
-                                        process.kill()
-                                except psu.NoSuchProcess:
-                                    continue
-                                except psu.AccessDenied:
-                                    continue
-                            left.value = f"Time left: {minutes_left} minutes"
-                            page.update()
-                            await asy.sleep(1)
-                            page.update()
-                        left.value = lang["session_end"]
-                        page.update()
-    
-                start_button = ft.Button(
-                    content=lang["start_session"], on_click=session_start
-                )
-                page.add(start_button)
+        locked_duration = ft.TextField(label=lang["enter_a_whole_number"], value="")
+        page.add(locked_duration)
+
+        async def session_start(e):
+            minutes_left = "..."
+            try:
+                minutes = int(locked_duration.value)
+            except ValueError:
+                locked_duration.error = lang["enter_a_whole_number!"]
                 page.update()
+                return
+            if minutes <= 0:
+                locked_duration.error = lang["enter_a_whole_number!"]
+                page.update()
+                return
+
+            start_button.disabled = True
+
+            session_duration = minutes * 60
+            if minutes > 0:
+                page.remove(locked_duration)
+                left = ft.Text(f"Time left: {minutes_left} minutes")
+                page.add(left)
+                endtime = monotonic() + session_duration
+                while monotonic() < endtime:
+                    start_button.disabled = True
+                    time_left = endtime - monotonic()
+                    minutes_left = time_left // 60
+                    found = False
+                    for process in psu.process_iter(["name"]):
+                        try:
+                            if process.name() in blocked_apps:
+                                found = True
+                                process.kill()
+                        except psu.NoSuchProcess:
+                            continue
+                        except psu.AccessDenied:
+                            continue
+                    left.value = f"Time left: {minutes_left} minutes"
+                    page.update()
+                    await asy.sleep(1)
+                    page.update()
+                left.value = lang["session_end"]
+                start_button.disabled = False
+                page.update()
+
+        start_button = ft.Button(content=lang["start_session"], on_click=session_start)
+        page.add(start_button)
+        page.update()
 
     button_rus = ft.Button(content="Russian", on_click=russian_chosen)
     button_eng = ft.Button(content="English", on_click=english_chosen)
