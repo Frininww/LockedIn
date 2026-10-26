@@ -2,6 +2,7 @@ import flet as ft
 import psutil as psu
 from time import monotonic
 import asyncio as asy
+from math import ceil
 
 blocked_apps = {
     "Calculator",
@@ -12,7 +13,8 @@ blocked_apps = {
 
 
 russian = {
-    "welcome": "Добро пожаловть в LockedIn! Перед началом учебной сессии убедитесь в том, что все отвлекающие приложения закрыты, так как в начале сессии они будут принудительно закрыты.",
+    "welcome": "Добро пожаловть в LockedIn!",
+    "warning": "Перед началом учебной сессии убедитесь в том, что все отвлекающие приложения закрыты, так как в начале сессии они будут принудительно закрыты.",
     "minutes": "\nСколько минут заниматься?",
     "enter_a_whole_number": "Введите целое число ",
     "enter_a_whole_number!": "Введите целое, положительное число!",
@@ -23,10 +25,13 @@ russian = {
     "no_apps_found": "Нежелательные приложения не найдены.",
     "session_end": "Сессия завершена!",
     "start_session": "Начать сессию",
+    "prep": "Готово к началу.",
+    "small_big": "Число должно быть положительным и <720"
 }
 
 english = {
-    "welcome": "Welcome to LockedIn! Make sure to close all distrcting apps, that LockedIn could block, as they will be force-quitted",
+    "welcome": "Welcome to LockedIn!",
+    "warning": "Make sure to close all distrcting apps, that LockedIn could block, as they will be force-quitted",
     "minutes": "\nHow long do you want to study (in minutes?)",
     "enter_a_whole_number": "Enter a whole number",
     "enter_a_whole_number!": "Enter a positive whole number!",
@@ -37,6 +42,8 @@ english = {
     "no_apps_found": "No distractig processes found.",
     "session_end": "Learning session ended!",
     "start_session": "Start the learning session!",
+    "prep": "Ready to start.",
+    "small_big": "The number should be positive and <720"
 }
 
 
@@ -48,6 +55,7 @@ def main(page: ft.Page):
     def russian_chosen(e):
         lang = russian
         title.value = lang["welcome"]
+        page.add(ft.Text(lang["warning"]))
         language_select.value = lang["minutes"]
         page.remove(button_eng, button_rus)
         locked_mode(lang)
@@ -55,6 +63,7 @@ def main(page: ft.Page):
     def english_chosen(e):
         lang = english
         title.value = lang["welcome"]
+        page.add(ft.Text(lang["warning"]))
         language_select.value = lang["minutes"]
         page.remove(button_eng, button_rus)
         locked_mode(lang)
@@ -62,6 +71,8 @@ def main(page: ft.Page):
     def locked_mode(lang):
         locked_duration = ft.TextField(label=lang["enter_a_whole_number"], value="")
         page.add(locked_duration)
+        left = ft.Text(lang["prep"])
+        page.add(left)
 
         async def session_start(e):
             minutes_left = "..."
@@ -71,41 +82,38 @@ def main(page: ft.Page):
                 locked_duration.error = lang["enter_a_whole_number!"]
                 page.update()
                 return
-            if minutes <= 0:
-                locked_duration.error = lang["enter_a_whole_number!"]
+            if minutes <= 0 or minutes >= 720:
+                locked_duration.error = lang["small_big"]
                 page.update()
                 return
 
             start_button.disabled = True
 
             session_duration = minutes * 60
-            if minutes > 0:
-                page.remove(locked_duration)
-                left = ft.Text(f"Time left: {minutes_left} minutes")
-                page.add(left)
+            if minutes > 0 and minutes < 720:
+                locked_duration.disabled = True
+                locked_duration.error = None
                 endtime = monotonic() + session_duration
                 while monotonic() < endtime:
-                    start_button.disabled = True
-                    time_left = endtime - monotonic()
+                    time_left = ceil(endtime - monotonic())
                     minutes_left = time_left // 60
-                    found = False
+                    seconds_left = time_left % 60
+                    ms_left = f"{minutes_left:02d}:{seconds_left:02d}"
+                    left.value = f"Time left: {ms_left}"
+                    page.update()
                     for process in psu.process_iter(["name"]):
                         try:
                             if process.name() in blocked_apps:
-                                found = True
                                 process.kill()
                         except psu.NoSuchProcess:
                             continue
                         except psu.AccessDenied:
                             continue
-                    left.value = f"Time left: {minutes_left} minutes"
-                    page.update()
                     await asy.sleep(1)
-                    page.update()
                 left.value = lang["session_end"]
                 start_button.disabled = False
+                locked_duration.disabled = False
                 page.update()
-
         start_button = ft.Button(content=lang["start_session"], on_click=session_start)
         page.add(start_button)
         page.update()
