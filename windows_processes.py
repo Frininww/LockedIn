@@ -1,3 +1,18 @@
+# Process names of Windows games that LockedIn closes during a study session.
+#
+# Source: arRPC by OpenAsar, file src/process/detectable.json
+# https://github.com/OpenAsar/arrpc
+# arRPC takes this data from Discord's database of detectable games.
+#
+# arRPC is licensed under the MIT License, Copyright (c) 2022 OpenAsar.
+# A copy of the license is in licenses/arrpc-LICENSE.
+#
+# The list was filtered and compiled with ChatGPT. It keeps entries with
+# game categories and leaves out launchers, generic names such as game.exe
+# or javaw.exe, and entries that can only be matched by path or arguments.
+#
+# 1,509 names, stored in lowercase. Blocking has not been tested for every game.
+
 WINDOWS_PROCESSES = {
     '100orange.exe',  # 100% Orange Juice
     '1914-1918 series.exe',  # Verdun
